@@ -1,10 +1,9 @@
 import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
 
-// shortcut: wasm and model load from public CDNs, vendor them into /public for offline (PWA) use.
-// Keep the wasm version equal to the installed @mediapipe/tasks-vision version.
-const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/wasm';
-const MODEL_URL =
-  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+// Served from this site so the app works offline once installed.
+// The wasm is copied from node_modules by scripts/copy-wasm.js; the model is committed.
+const WASM_URL = `${import.meta.env.BASE_URL}mediapipe`;
+const MODEL_URL = `${import.meta.env.BASE_URL}models/pose_landmarker_lite.task`;
 
 const MAX_SECONDS = 120; // a boulder attempt rarely runs past a minute; keeps phone scans short
 
