@@ -8,7 +8,7 @@ Bouldering video analysis in the browser. Film an attempt, and the app tracks yo
 - **Pauses**: all four limbs still for 2 s or more (rest or hesitation).
 - **Bent arms**: share of hold time each elbow was under 150°, plus an event for any bent hold of 3 s or more.
 
-Live: http://kendrickdiaz.com/beta-check/ (deployed by GitHub Actions on every push to `main` that passes lint and tests). On a phone, use **Add to Home Screen** to install it. After the first load it works offline.
+Live: https://kenorki.github.io/beta-check/ (deployed by GitHub Actions on every push to `main` that passes lint and tests). On a phone, use **Add to Home Screen** to install it. After the first load it works offline.
 
 Each finding is listed with a timestamp. Tap it to jump the video there. The overlay draws the skeleton, a 3-second hip trail, and a red dot on the limb that slipped or readjusted.
 
