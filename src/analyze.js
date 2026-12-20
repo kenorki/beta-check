@@ -8,6 +8,7 @@
 // BlazePose landmark indices (33-point model).
 export const LM = {
   lShoulder: 11, rShoulder: 12,
+  lElbow: 13, rElbow: 14,
   lWrist: 15, rWrist: 16,
   lHip: 23, rHip: 24,
   lFoot: 31, rFoot: 32,
@@ -24,10 +25,20 @@ export const DEFAULTS = {
   readjustMaxDist: 0.25, // a hand move up to this size is a readjust, bigger is a real move
   driftThreshold: 0.5, // hip this far sideways from the feet midpoint = drifting
   pauseSeconds: 2, // all four limbs still this long = pause / hesitation
+  bentAngle: 150, // elbow angle in degrees; under this while holding = bent arm
+  bentSeconds: 3, // one bent hold this long gets its own event
 };
 
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+// Angle at b, in degrees, between b->a and b->c. 180 = straight line.
+function angle(a, b, c) {
+  const v1 = { x: a.x - b.x, y: a.y - b.y };
+  const v2 = { x: c.x - b.x, y: c.y - b.y };
+  const cos = (v1.x * v2.x + v1.y * v2.y) / (Math.hypot(v1.x, v1.y) * Math.hypot(v2.x, v2.y));
+  return (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI;
+}
 
 function point(lm, name, o) {
   const p = lm?.[LM[name]];
@@ -132,6 +143,34 @@ function pauses(frames, torso, o) {
     .map(({ t, end }) => ({ type: 'pause', t, end, size: end - t }));
 }
 
+// While a hand is on a hold, how much of the time is that arm bent?
+// Bent arms burn forearm strength; straight arms hang on the skeleton.
+function bentArms(frames, torso, o) {
+  const events = [];
+  const share = {};
+  for (const wrist of ['lWrist', 'rWrist']) {
+    const side = wrist[0];
+    let held = 0;
+    let bent = 0;
+    for (const period of stillPeriods(frames, wrist, torso, o)) {
+      const samples = [];
+      for (const { t, lm } of frames) {
+        if (t < period.start || t > period.end) continue;
+        const s = point(lm, side + 'Shoulder', o), e = point(lm, side + 'Elbow', o), w = point(lm, wrist, o);
+        if (!s || !e || !w) continue;
+        samples.push({ t, bent: angle(s, e, w) < o.bentAngle });
+      }
+      held += samples.length;
+      bent += samples.filter((x) => x.bent).length;
+      for (const r of runs(samples, (x) => x.bent)) {
+        if (r.end - r.t >= o.bentSeconds) events.push({ type: 'bentarm', limb: wrist, t: r.t, end: r.end, size: r.end - r.t });
+      }
+    }
+    share[wrist] = held ? bent / held : 0;
+  }
+  return { events, share };
+}
+
 export function analyze(frames, options = {}) {
   const o = { ...DEFAULTS, ...options };
   const torso = torsoLength(frames, o);
@@ -143,8 +182,10 @@ export function analyze(frames, options = {}) {
     return { type: 'drift', t: r.t, end: r.end, size: Math.abs(peak.offset), side: peak.offset > 0 ? 'right' : 'left' };
   });
 
+  const arms = bentArms(frames, torso, o);
   const events = [
     ...LIMBS.flatMap((name) => limbEvents(frames, name, torso, o)),
+    ...arms.events,
     ...driftEvents,
     ...pauses(frames, torso, o),
   ].sort((a, b) => a.t - b.t);
@@ -157,6 +198,8 @@ export function analyze(frames, options = {}) {
       slips: count('slip'),
       readjusts: count('readjust'),
       pauses: count('pause'),
+      bentArms: count('bentarm'),
+      bentShare: arms.share,
       maxDrift: drift.length ? Math.max(...drift.map((d) => Math.abs(d.offset))) : 0,
       driftShare: drift.length ? drift.filter((d) => Math.abs(d.offset) > o.driftThreshold).length / drift.length : 0,
     },

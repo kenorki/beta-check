@@ -6,6 +6,8 @@ const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.5.0/was
 const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 
+const MAX_SECONDS = 120; // a boulder attempt rarely runs past a minute; keeps phone scans short
+
 let landmarkerPromise = null;
 
 async function createLandmarker() {
@@ -45,10 +47,11 @@ function seek(video, t) {
 // Step through the video by seeking (not playing), so every sample is used
 // even on a slow phone. Returns [{ t, lm }] with landmarks in video pixels.
 export async function scanVideo(video, { fps, onProgress }) {
-  const landmarker = await getLandmarker();
   // WebM files from a browser recorder report Infinity until the end is seeked once.
   if (!Number.isFinite(video.duration)) await seek(video, 1e9);
   if (!Number.isFinite(video.duration)) throw new Error('Cannot read this video length. Try an MP4 or MOV file.');
+  if (video.duration > MAX_SECONDS) throw new Error('Trim to under 2 min in your gallery app.');
+  const landmarker = await getLandmarker();
   const step = 1 / fps;
   const frames = [];
   for (let t = 0; t < video.duration; t += step) {

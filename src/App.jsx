@@ -20,6 +20,7 @@ function explain(e) {
   const size = e.size.toFixed(2);
   if (e.type === 'slip') return [`${LIMB_NAMES[e.limb]} slipped`, `Dropped ${size} torso lengths. Check foot placement and weighting.`];
   if (e.type === 'readjust') return [`${LIMB_NAMES[e.limb]} readjusted`, `Shuffled ${size} torso lengths on the hold. Possible micro-beta to fix.`];
+  if (e.type === 'bentarm') return [`${LIMB_NAMES[e.limb].replace('hand', 'arm')} bent ${e.size.toFixed(1)}s`, 'Held a hold with a bent elbow. Try hanging straight-armed to save forearms.'];
   if (e.type === 'drift') return [`Hips drifted ${e.side}`, `Up to ${size} torso lengths off your feet. Weight is off your base.`];
   return ['Paused', `Still for ${size}s. Rest, or hesitation before a move?`];
 }
@@ -150,12 +151,16 @@ export default function App() {
                 <Chip label={`Foot slips: ${summary.slips}`} color={summary.slips ? 'error' : 'default'} />
                 <Chip label={`Hand readjusts: ${summary.readjusts}`} color={summary.readjusts ? 'warning' : 'default'} />
                 <Chip label={`Pauses: ${summary.pauses}`} />
+                <Chip
+                  label={`Bent arms: L ${Math.round(summary.bentShare.lWrist * 100)}% · R ${Math.round(summary.bentShare.rWrist * 100)}%`}
+                  color={summary.bentArms ? 'warning' : 'default'}
+                />
                 <Chip label={`Max hip drift: ${summary.maxDrift.toFixed(2)}`} />
                 <Chip label={`Time drifting: ${Math.round(summary.driftShare * 100)}%`} />
               </Stack>
 
               {result.events.length === 0 ? (
-                <Alert severity="success">Clean attempt: no slips, readjusts, drift or pauses found.</Alert>
+                <Alert severity="success">Clean attempt: nothing flagged.</Alert>
               ) : (
                 <List dense disablePadding>
                   {result.events.map((e) => {

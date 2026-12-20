@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { LM, analyze } from './analyze.js';
 
 // Build a fake pose: torso length is exactly 100 px (shoulders y=0, hips y=100).
-function pose({ hipX = 0, lFoot = [-30, 300], rFoot = [30, 300], lWrist = [-40, -80], rWrist = [40, -80] } = {}) {
+function pose({ hipX = 0, lFoot = [-30, 300], rFoot = [30, 300], lWrist = [-40, -80], rWrist = [40, -80], lElbow, rElbow } = {}) {
   const lm = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 }));
   const set = (name, [x, y]) => { lm[LM[name]] = { x, y, visibility: 1 }; };
   set('lShoulder', [hipX - 20, 0]);
@@ -11,6 +11,9 @@ function pose({ hipX = 0, lFoot = [-30, 300], rFoot = [30, 300], lWrist = [-40, 
   set('rHip', [hipX + 20, 100]);
   set('lFoot', lFoot);
   set('rFoot', rFoot);
+  // Default elbows sit halfway along the arm, so arms are straight.
+  set('lElbow', lElbow ?? [(hipX - 20 + lWrist[0]) / 2, lWrist[1] / 2]);
+  set('rElbow', rElbow ?? [(hipX + 20 + rWrist[0]) / 2, rWrist[1] / 2]);
   set('lWrist', lWrist);
   set('rWrist', rWrist);
   return lm;
@@ -57,6 +60,18 @@ describe('analyze', () => {
   it('flags a long full-body pause', () => {
     const r = analyze(clip(3, () => ({})));
     expect(r.summary.pauses).toBe(1);
+  });
+
+  it('flags a long bent-arm hold and reports bent share', () => {
+    const r = analyze(clip(4, () => ({ lElbow: [-60, -20] })));
+    expect(r.summary.bentArms).toBe(1);
+    expect(r.events.find((e) => e.type === 'bentarm')).toMatchObject({ limb: 'lWrist' });
+    expect(r.summary.bentShare.lWrist).toBe(1);
+    expect(r.summary.bentShare.rWrist).toBe(0);
+  });
+
+  it('does not flag straight arms', () => {
+    expect(analyze(clip(4, () => ({}))).summary.bentArms).toBe(0);
   });
 
   it('returns an error when no body is visible', () => {
