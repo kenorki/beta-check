@@ -29,6 +29,7 @@ export default function App() {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const [videoUrl, setVideoUrl] = useState(null);
+  const [videoName, setVideoName] = useState('');
   const [status, setStatus] = useState('idle'); // idle | scanning | done | error
   const [progress, setProgress] = useState(0);
   const [frames, setFrames] = useState([]);
@@ -58,6 +59,7 @@ export default function App() {
     const file = event.target.files?.[0];
     if (!file) return;
     setVideoUrl(URL.createObjectURL(file));
+    setVideoName(file.name.replace(/\.[^.]+$/, ''));
     setStatus('idle');
     setFrames([]);
     setResult(null);
@@ -88,6 +90,20 @@ export default function App() {
     videoRef.current.currentTime = Math.max(0, t - 1);
   }
 
+  // Dev-only: save pose data as a labelled test fixture (see test/fixtures/README.md).
+  function exportLandmarks() {
+    const round = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
+    const data = frames.map(({ t, lm }) => ({
+      t: round(t, 2),
+      lm: lm && lm.map((p) => ({ x: round(p.x, 1), y: round(p.y, 1), visibility: round(p.visibility, 2) })),
+    }));
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
+    link.download = `${videoName}.json`;
+    link.click();
+    URL.revokeObjectURL(link.href);
+  }
+
   const summary = result?.summary;
 
   return (
@@ -113,6 +129,9 @@ export default function App() {
               <Button variant="contained" size="large" onClick={runAnalysis} disabled={status === 'scanning'}>
                 Analyze
               </Button>
+            )}
+            {import.meta.env.DEV && status === 'done' && (
+              <Button size="large" onClick={exportLandmarks}>Export landmarks</Button>
             )}
           </Stack>
 
